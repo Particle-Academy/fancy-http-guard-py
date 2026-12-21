@@ -16,9 +16,8 @@ pip install fancy-http-guard
 
 ## Find it on the Fancy MCP server
 
-Not listed on the Fancy MCP catalog server
-(`https://ui.particle.academy/mcp`, MCP id `fancy-ui`) yet; it appears there
-once published. Look for it later with `search-backend-packages` (stack
+Listed on the Fancy MCP catalog server (`https://ui.particle.academy/mcp`,
+MCP id `fancy-ui`). Find it with `search-backend-packages` (stack
 `python`). The Laravel twin is `particle-academy/fancy-http-guard`, and the
 browser side that turns the envelope into a sentence is
 `@particle-academy/fancy-http-errors`.
