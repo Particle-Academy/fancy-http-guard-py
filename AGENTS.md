@@ -42,8 +42,8 @@ async def imports(request: Request):
 - `install(app, limits=..., profiles=..., routes=..., request_id_header=...,
   trust_incoming_request_id=False)` for a Starlette or FastAPI app. Limits use
   the contract's camelCase names: `maxBodyBytes`, `maxDepth`, `maxListLength`,
-  `maxErrors`, `finiteNumbers`, `maxMessageLength`, `workbook` (`maxRows`,
-  `maxColumns`, `maxCells`).
+  `maxErrors`, `finiteNumbers`, `maxMessageLength`, `bodyTooLargeMessage`,
+  `workbook` (`maxRows`, `maxColumns`, `maxCells`).
 - `maxMessageLength` (default 300, at most 4,000; more is refused at startup) is
   how many code points of the app's own sentence a public message keeps. For one
   long data-built refusal, set it on that error alone:
@@ -52,11 +52,21 @@ async def imports(request: Request):
   4,000 counts as 4,000 and reaches no other error or item.
 - Per route: `@guard.guard(profile="upload")`, `@guard.guard(maxDepth=8)`, or the
   `routes` mapping by route name.
+- **Your own 413 message:** `bodyTooLargeMessage` replaces the generated sentence
+  of the guard's `body_too_large` answer:
+  `@guard.guard(maxBodyBytes=2_097_152, bodyTooLargeMessage="Split the upload into
+  smaller files and try again.")`. It goes wherever `maxBodyBytes` goes: `limits`,
+  a profile, a `routes` entry or inline. It has no default. It is a fixed string
+  of plain text, cut at `maxMessageLength`, and an empty or non-string value is
+  refused. Only that answer uses it; a 413 you raise yourself carries its own
+  message.
 - Any other ASGI app: `GuardMiddleware(app, limits=...)`, raising `HttpError`
   and `ValidationFailed([{"field", "message"}])` instead of a framework's
   exceptions.
-- Every error is one envelope: `{error, message, limit?, errors?, retryAfter?,
-  requestId}`, with the request id also in `X-Request-Id` on every response.
+- Every error is one envelope: `{error, message, limit?, customMessage?, errors?,
+  retryAfter?, requestId}`, with the request id also in `X-Request-Id` on every
+  response. `customMessage` is `true` when `message` is your
+  `bodyTooLargeMessage`, and absent otherwise.
 - `request.state.fancy_guard.workbook_limits` is holy-sheet's `limits` option
   for the route; `read_workbook(data, limits, field=...)` reads under them.
 
@@ -77,6 +87,14 @@ async def imports(request: Request):
   stripped, a crash is still the fixed 500 and a non-public 5xx message is
   still never shown. Never put a path, a query or a traceback in a public
   sentence on the strength of a raised limit.
+- **`bodyTooLargeMessage` is shown as written and is not translated.** A
+  multilingual app should leave it out: clients build the generated sentence from
+  `limit`, so they can translate it.
+- **Do not write a number in `bodyTooLargeMessage`.** It can drift from
+  `maxBodyBytes`, and a route or profile that sets only its own `maxBodyBytes`
+  still inherits the app's message.
+- **`@guard.guard(...)` replaces a route's `routes` entry whole.** A message set
+  by route name does not reach a route that declares its own limits.
 - `trust_incoming_request_id=True` only behind a proxy that sets the header.
 - Python's `json.loads` accepts `NaN` and `Infinity`; the guard refuses them
   (`not_finite`) while `finiteNumbers` is on.

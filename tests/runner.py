@@ -65,7 +65,7 @@ def envelope_result(resp: Response, rid_header: str, inbound: str | None) -> dic
     return _swap(out, rid) if generated else out
 
 
-def guard_app(inp: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
+def guard_app(inp: dict[str, Any], *, fastapi_branch: bool = False) -> tuple[Any, dict[str, Any]]:
     seen: dict[str, Any] = {}
 
     async def app(scope: Any, receive: Any, send: Any) -> None:
@@ -82,18 +82,85 @@ def guard_app(inp: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
         await send({"type": "http.response.body", "body": b"ok"})
 
     config = inp.get("config", {})
-    mw = g.GuardMiddleware(
-        app,
-        limits=inp.get("limits", {}),
-        request_id_header=config.get("requestIdHeader", "x-request-id"),
-        trust_incoming_request_id=config.get("trustIncomingRequestId", False),
-    )
-    return mw, seen
+    kw = {
+        "limits": inp.get("limits", {}),
+        "profiles": inp.get("profiles", {}),
+        "routes": inp.get("routes", {}),
+        "request_id_header": config.get("requestIdHeader", "x-request-id"),
+        "trust_incoming_request_id": config.get("trustIncomingRequestId", False),
+    }
+    if fastapi_branch:
+        from fastapi import FastAPI
+        from starlette.requests import Request
+
+        api = FastAPI()
+
+        async def endpoint(request: Request) -> str:
+            seen["body"] = await request.body()
+            return "ok"
+
+        api.post("/", name=inp["route"].get("name"))(declared(inp["route"], endpoint))
+        g.install(api, **kw)
+        return api, seen
+    mw = g.GuardMiddleware(app, **kw)
+    if "route" not in inp:
+        return mw, seen
+
+    # The guard finds a route by asking `scope["app"].router`, as Starlette
+    # leaves it. This is the smallest thing of that shape, so the precedence
+    # rows also run where Starlette is not installed.
+    route = OneRoute(inp["route"], declared(inp["route"], app))
+
+    async def routed(scope: Any, receive: Any, send: Any) -> None:
+        await mw({**scope, "app": route}, receive, send)
+
+    return routed, seen
 
 
-def run_guard(inp: dict[str, Any], resolve: Any) -> dict[str, Any]:
+class OneRoute:
+    """An app, its router and its only route, in one object."""
+
+    def __init__(self, route: dict[str, Any], endpoint: Any) -> None:
+        self.name = route.get("name")
+        self.endpoint = endpoint
+        self.router = self
+        self.routes = [self]
+
+    def matches(self, scope: Any) -> Any:
+        return Full, {}
+
+
+class Full:
+    name = "FULL"
+
+
+def declared(route: dict[str, Any], endpoint: Any) -> Any:
+    """What the route declares: a profile name, inline limits, or nothing."""
+    own = route.get("guard")
+    if own is None:
+        return endpoint
+    return g.guard(own)(endpoint) if isinstance(own, str) else g.guard(**own)(endpoint)
+
+
+def run_configure(inp: dict[str, Any]) -> dict[str, Any]:
+    async def app(scope: Any, receive: Any, send: Any) -> None:
+        raise AssertionError("no request is sent")
+
+    try:
+        g.GuardMiddleware(
+            app, limits=inp.get("limits", {}), profiles=inp.get("profiles", {}), routes=inp.get("routes", {})
+        )
+        declared(inp.get("route", {}), app)
+    except ValueError as e:
+        # "fancy-http-guard: <setting> must ...": anything else fails the row.
+        named = re.match(r"fancy-http-guard: ([A-Za-z.]+) must ", str(e))
+        return {"refused": named[1] if named else str(e)}
+    return {"accepted": True}
+
+
+def run_guard(inp: dict[str, Any], resolve: Any, *, fastapi_branch: bool = False) -> dict[str, Any]:
     data = body_bytes(inp["body"], resolve)
-    mw, seen = guard_app(inp)
+    mw, seen = guard_app(inp, fastapi_branch=fastapi_branch)
     headers = dict(inp["headers"])
     rid_header = inp.get("config", {}).get("requestIdHeader", "x-request-id").lower()
     inbound = headers.get(rid_header)

@@ -95,6 +95,54 @@ MUTATIONS = [
         'mx = _length(route, e.get("maxMessageLength"))',
         "mx = route",
     ),
+    # The app's own 413 message, one mutation per rule.
+    ("ignores bodyTooLargeMessage", "middleware.py", 'own = lim.get("bodyTooLargeMessage")', "own = None"),
+    ("does not mark the app's own message", "middleware.py", 'extra["customMessage"] = True', "pass"),
+    (
+        "sends the app's own message uncleaned",
+        "middleware.py",
+        'sentence = sanitise(own, lim["maxMessageLength"])',
+        "sentence = own",
+    ),
+    (
+        "cuts the app's own message at a fixed 300",
+        "middleware.py",
+        'sentence = sanitise(own, lim["maxMessageLength"])',
+        "sentence = sanitise(own)",
+    ),
+    (
+        "fills a placeholder in the app's own message",
+        "middleware.py",
+        'sentence = sanitise(own, lim["maxMessageLength"])',
+        'sentence = sanitise(own.replace("{max}", str(cap)), lim["maxMessageLength"])',
+    ),
+    ("accepts a value that is not a string", "settings.py", "if not isinstance(value, str):", "if False:"),
+    ("accepts a blank message", "settings.py", "if not sanitise(value):", "if not value:"),
+    ("accepts text that cannot be encoded", "settings.py", 'value.encode("utf-8")', "pass"),
+    (
+        "drops the app's message when a route sets maxBodyBytes",
+        "settings.py",
+        "            out[key] = _positive(key, value)\n",
+        '            out[key] = _positive(key, value)\n            out.pop("bodyTooLargeMessage", None)\n',
+    ),
+    (
+        "lets a route name's entry win over the route's own limits",
+        "middleware.py",
+        "if isinstance(marker, dict):",
+        "if isinstance(marker, dict) and name not in self.routes:",
+    ),
+    (
+        "shows the app's own 413 message on a scan refusal",
+        "middleware.py",
+        "            return validation(result.items, rid, self.rh)",
+        '            return envelope(422, "validation_failed", lim.get("bodyTooLargeMessage") or "x", rid, self.rh, errors=result.items)',
+    ),
+    (
+        "shows the app's own 413 message on a rate limit",
+        "middleware.py",
+        "            await answer(\n                render(",
+        '            if "bodyTooLargeMessage" in lim:\n                await answer(too_large(None))\n                return\n            await answer(\n                render(',
+    ),
 ]
 
 
@@ -121,7 +169,7 @@ def main() -> int:
     for name, file, find, replace in MUTATIONS:
         target = SRC / file
         original = target.read_bytes()
-        text = original.decode("utf-8")
+        text = original.decode("utf-8").replace("\r\n", "\n")  # a Windows checkout has CRLF
         if text.count(find) != 1:
             print(f"STALE  {name}: the text to mutate occurs {text.count(find)} times in {file}")
             survived.append(name)

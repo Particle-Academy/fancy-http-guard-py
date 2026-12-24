@@ -29,7 +29,7 @@ from typing import Any
 
 from .envelope import Rendered, envelope, render, validation
 from .scan import scan
-from .sentences import MALFORMED, body_too_large, status_defaults
+from .sentences import MALFORMED, body_too_large, sanitise, status_defaults
 from .settings import PROFILES, settings, workbook_limits
 
 Scope = dict[str, Any]
@@ -172,7 +172,13 @@ class GuardMiddleware:
             limit: dict[str, Any] = {"name": "maxBodyBytes", "max": cap}
             if actual is not None:
                 limit["actual"] = actual
-            return envelope(413, "body_too_large", body_too_large(cap, actual), rid, self.rh, limit=limit)
+            extra: dict[str, Any] = {"limit": limit}
+            sentence = body_too_large(cap, actual)
+            own = lim.get("bodyTooLargeMessage")
+            if own is not None:
+                sentence = sanitise(own, lim["maxMessageLength"])
+                extra["customMessage"] = True  # tells a client not to rebuild the sentence from `limit`
+            return envelope(413, "body_too_large", sentence, rid, self.rh, **extra)
 
         # 1. Content-Length, before one body byte is read.
         # An empty value is absent (SPEC 3.2): PHP-FPM sends one on every GET.

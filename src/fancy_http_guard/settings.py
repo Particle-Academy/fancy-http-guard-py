@@ -11,6 +11,8 @@ import copy
 from collections.abc import Mapping
 from typing import Any
 
+from .sentences import sanitise
+
 DEFAULTS: dict[str, Any] = {
     "maxBodyBytes": 1_048_576,
     "maxDepth": 32,
@@ -18,6 +20,7 @@ DEFAULTS: dict[str, Any] = {
     "maxErrors": 20,
     "finiteNumbers": True,
     "maxMessageLength": 300,
+    # bodyTooLargeMessage has no default: absent, the 413 sentence is generated.
     "workbook": {"maxRows": 100_000, "maxColumns": 1_000, "maxCells": 100_000},
 }
 
@@ -53,6 +56,21 @@ def message_length(name: str, value: Any) -> int:
     return n
 
 
+def _body_too_large_message(key: str, value: Any) -> str:
+    """The app's own text for the guard's 413. A fixed string: never a callable
+    or a template, because the guard answers before sign-in and would reflect
+    anything it took from the request."""
+    if not isinstance(value, str):
+        raise _refuse(f"{key} must be a string, got {type(value).__name__}")
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        raise _refuse(f"{key} must be valid Unicode text; it holds a lone surrogate") from None
+    if not sanitise(value):
+        raise _refuse(f"{key} must not be empty; leave it out for the generated sentence")
+    return value
+
+
 def settings(limits: Mapping[str, Any] | None = None, base: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """The defaults (or ``base``) overridden key by key. A bad key or value is
     refused HERE, at construction, never on the first request."""
@@ -62,6 +80,8 @@ def settings(limits: Mapping[str, Any] | None = None, base: Mapping[str, Any] | 
             out[key] = _positive(key, value)
         elif key == "maxMessageLength":
             out[key] = message_length(key, value)
+        elif key == "bodyTooLargeMessage":
+            out[key] = _body_too_large_message(key, value)
         elif key == "finiteNumbers":
             if not isinstance(value, bool):
                 raise _refuse(f"finiteNumbers must be true or false, got {value!r}")
@@ -74,7 +94,7 @@ def settings(limits: Mapping[str, Any] | None = None, base: Mapping[str, Any] | 
                     raise _refuse(f"unknown workbook limit {wk!r}; known: {', '.join(_WORKBOOK)}")
                 out["workbook"][wk] = _positive(f"workbook.{wk}", wv)
         else:
-            known = ", ".join((*_INTS, "finiteNumbers", "maxMessageLength", "workbook"))
+            known = ", ".join((*_INTS, "finiteNumbers", "maxMessageLength", "bodyTooLargeMessage", "workbook"))
             raise _refuse(f"unknown limit {key!r}; known: {known}")
     return out
 

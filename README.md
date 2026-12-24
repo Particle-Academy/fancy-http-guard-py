@@ -119,6 +119,28 @@ only. **Only the length changes.** Control characters are still stripped at any
 length, a crash is still the fixed 500, and a non-public 5xx still never shows
 its message.
 
+### Your own 413 message
+
+```python
+@app.post("/imports")
+@guard.guard(maxBodyBytes=2_097_152, bodyTooLargeMessage="Split the upload into smaller files and try again.")
+async def imports(request: Request): ...
+```
+
+`bodyTooLargeMessage` replaces the generated sentence of the guard's 413. Set it
+in `limits`, a profile, a `routes` entry or inline; it has no default. The status,
+the `body_too_large` code and `limit` stay the same, and the envelope gains
+`"customMessage": true` so a client shows your words instead of rebuilding the
+sentence.
+
+- **It is a fixed string of plain text.** There are no placeholders: the guard
+  answers before sign-in, so it puts nothing from the request in the answer.
+- **It is not translated.** Leave it out of a multilingual app: a client can
+  translate the generated sentence, because it builds it from `limit`.
+- **Do not write a number in it.** The number can drift from `maxBodyBytes`.
+
+### Without Starlette
+
 Without Starlette, wrap any ASGI app: `GuardMiddleware(app, limits=...)`. Raise
 `HttpError` and `ValidationFailed([{"field", "message"}])` there instead of a
 framework's exceptions.
@@ -138,6 +160,6 @@ only imported when you use this.
 
 ## Contract
 
-The rules are fancy-conformance `suites/http/SPEC.md`. This package runs all 88
+The rules are fancy-conformance `suites/http/SPEC.md`. This package runs all 133
 rows of `http/request-guards` in CI, through a raw ASGI app and through FastAPI,
 and the Laravel guard runs the same rows. MIT.

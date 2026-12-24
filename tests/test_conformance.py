@@ -27,7 +27,7 @@ from fancy_http_guard.sentences import format_bytes, format_duration, sanitise
 # The tag CI checks out (.github/workflows/ci.yml). Move the two together, after
 # re-running the tables against the new checkout; test_ci_ref_is_the_pin fails
 # otherwise.
-PINNED_SUITE_VERSION = "0.64.0"
+PINNED_SUITE_VERSION = "0.65.0"
 REPO = Path(__file__).resolve().parent.parent
 
 
@@ -66,7 +66,7 @@ def test_error_envelope_helpers(capsys: pytest.CaptureFixture[str]) -> None:
     assert summary["failed"] == 0, [r for r in summary["results"] if r["status"] == "fail"]
     assert summary["passed"] == 29
     # Every normalise row, and nothing else, is skipped -- with its reason.
-    assert summary["skipped"] == 53
+    assert summary["skipped"] == 62
 
 
 def _guards(case: dict, *, starlette_branch: bool) -> object:
@@ -75,6 +75,8 @@ def _guards(case: dict, *, starlette_branch: bool) -> object:
     match case["fn"]:
         case "guard":
             return runner.run_guard(case["input"], resolve)
+        case "configure":
+            return runner.run_configure(case["input"])
         case "render":
             return runner.run_render(case["input"], starlette_branch=starlette_branch)
         case "workbookLimits":
@@ -91,7 +93,7 @@ def test_request_guards_raw_asgi(capsys: pytest.CaptureFixture[str]) -> None:
     _show(summary, capsys)
     assert summary["failed"] == 0, [r for r in summary["results"] if r["status"] == "fail"]
     assert summary["skipped"] == 0
-    assert summary["passed"] == 98
+    assert summary["passed"] == 133
 
 
 @pytest.mark.skipif(not runner.HAVE_STARLETTE, reason="covered by the main test job; this job proves zero dependencies")
@@ -105,7 +107,21 @@ def test_request_guards_render_through_fastapi(capsys: pytest.CaptureFixture[str
     with capsys.disabled():
         print(f"\nhttp/request-guards render rows through FastAPI: {len(rows) - len(failures)} of {len(rows)} passed")
     assert not failures
-    assert len(rows) == 31
+    assert len(rows) == 35
+
+
+@pytest.mark.skipif(not runner.HAVE_STARLETTE, reason="covered by the main test job; this job proves zero dependencies")
+def test_request_guards_routes_through_fastapi() -> None:
+    # The rows that name a route, with a real decorator on a real FastAPI route.
+    suite = "http/request-guards"
+    rows = [c for c in loader.cases(suite) if c["fn"] == "guard" and "route" in c["input"]]
+    failures = []
+    for c in rows:
+        got = runner.run_guard(c["input"], lambda ref: loader.fixture_bytes(suite, ref), fastapi_branch=True)
+        if not loader.equals(got, c["expected"]):
+            failures.append((c["id"], got, c["expected"]))
+    assert not failures
+    assert len(rows) == 9
 
 
 def test_workbook_rows_need_holy_sheet() -> None:

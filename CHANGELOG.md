@@ -10,9 +10,37 @@ promising otherwise until 1.0.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-24
+
+### Added
+
+- `bodyTooLargeMessage`, a limit setting: your own words for the guard's 413
+  `body_too_large` answer, in place of the generated sentence. Set it in
+  `limits`, a profile, a `routes` entry or `@guard(...)`, like every other limit.
+  **Absent by default, so nothing changes unless you set it.**
+  - It is a fixed string, cleaned and cut at `maxMessageLength` like every other
+    public message. Text that looks like a placeholder or like HTML is sent as
+    written.
+  - A value that is not a string, cannot be encoded as UTF-8 or is empty raises
+    `ValueError` at startup, or where the route declares it.
+  - The status, the code and `limit` do not change, and no other refusal uses it.
+- **A new envelope member, `customMessage: true`**, only on a 413 that carries
+  your `bodyTooLargeMessage`. It tells a client to show `message` rather than
+  rebuild the sentence from `limit`. **What to do before you set the message:**
+  - update the client that reads it: `@particle-academy/fancy-http-errors` 0.3.0,
+    or `particle-academy/fancy-http-guard` 0.3.0 for Laravel's `fancyError()`. An
+    older client keeps working and keeps showing the generated sentence;
+  - if you validate responses with the envelope's JSON Schema, take the copy in
+    one of those releases. The older schema refuses members it does not know.
+
 ### Changed
 
-- **Docs:** the README and `AGENTS.md` say this package is on the Fancy MCP catalog server, which it is. No code changed; nothing to do.
+- Tests: conformance pin 0.65.0 (133 rows), the rows that name a route also run
+  through FastAPI, and 12 more sabotage mutations (32 in all). The sweep now also
+  works on a Windows checkout with CRLF line endings, where three mutations never
+  ran.
+- **Docs:** the README and `AGENTS.md` say this package is on the Fancy MCP
+  catalog server, which it is. Nothing to do.
 
 ## [0.2.0] - 2026-11-24
 
