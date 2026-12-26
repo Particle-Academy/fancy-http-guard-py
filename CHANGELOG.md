@@ -10,6 +10,10 @@ promising otherwise until 1.0.
 
 ## [Unreleased]
 
+### Changed
+
+- Tests: the fancy-conformance pin moved from 0.65.0 to 0.69.0 (dev-only). No runtime change; nothing to do.
+
 ## [0.3.0] - 2026-12-24
 
 ### Added
