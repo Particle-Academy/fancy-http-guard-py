@@ -10,10 +10,9 @@ ASGI request guards and the error envelope. Process rules live in the envelope's
 
 ## The contract
 
-fancy-conformance `suites/http/SPEC.md` (CC-fancy-0031), sections 3 to 5, and
-the `http/request-guards` table, plus the sentence helpers of
-`http/error-envelope`. The Laravel guard (`particle-academy/fancy-http-guard`)
-runs the same rows. **Behaviour changes in the spec and its rows first.**
+fancy-conformance `suites/http/SPEC.md` (CC-fancy-0031), sections 2 to 6, and
+every row of `http/request-guards` and `http/error-envelope`. The Laravel guard
+(`particle-academy/fancy-http-guard`) runs the same rows. **Behaviour changes in the spec and its rows first.**
 
 ## The rules that shape this repo
 
@@ -34,6 +33,9 @@ runs the same rows. **Behaviour changes in the spec and its rows first.**
 - **Exception text is never echoed.** A crash is a fixed 500 in debug mode too;
   only `HttpError(public=True)` puts a 5xx sentence of the app's own into a
   response. holy-sheet's refusal is rebuilt from its numbers.
+- **`client.py` reads text nobody here wrote.** `json.loads` accepts `NaN`, hands
+  back lone surrogates and refuses integers over 4,300 digits; each is handled
+  there on purpose. `normalise_response` reads at most one byte past the cap.
 - **Settings are validated at construction** (`settings()`), with the contract's
   camelCase names, shared with Laravel's config and holy-sheet's `limits`.
 
@@ -42,7 +44,7 @@ runs the same rows. **Behaviour changes in the spec and its rows first.**
 ```bash
 python -m venv .venv && .venv/Scripts/python -m pip install -e . --group dev
 pytest                      # the conformance tables + hostile cases
-python tests/sabotage.py    # 32 mutations, every one must be CAUGHT
+python tests/sabotage.py    # 42 mutations, every one must be CAUGHT
 ruff check . && ruff format --check . && mypy
 ```
 

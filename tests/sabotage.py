@@ -24,6 +24,16 @@ SRC = ROOT / "src" / "fancy_http_guard"
 
 # (name, file, find, replace). `find` must occur exactly once.
 MUTATIONS = [
+    ("client: shows 5xx fields", "client.py", "sentence, {}, retry_after", "sentence, fields, retry_after"),
+    ("client: accepts NaN", "client.py", "parse_constant=_refuse_constant, ", ""),
+    ("client: 5,000 digits lose the body", "client.py", ", parse_int=_integer", ""),
+    ("client: depth off by one", "client.py", "if depth > max_depth:", "if depth >= max_depth:"),
+    ("client: surrogate in a key", "client.py", "if not all(_well_formed(k) for k in x):", "if False:"),
+    ("client: counts characters, not bytes", "client.py", 'len(body.encode("utf-8")) > max_bytes', "False"),
+    ("client: reads without a bound", "client.py", "min(_READ_CHUNK, cap + 1 - len(data))", "10**6"),
+    ("client: true is a count", "client.py", "if type(value) is int and 0", "if isinstance(value, int) and 0"),
+    ("client: a RecursionError escapes", "client.py", "except (ValueError, RecursionError):", "except ValueError:"),
+    ("client: request id not anchored", "client.py", "_RID.fullmatch(value)", "_RID.match(value)"),
     ("trusts a declared length", "middleware.py", "if int(lengths[0]) > cap:", "if False:"),
     ("no bounded read (trusts the length)", "middleware.py", "if len(buf) > cap:", "if False:"),
     (

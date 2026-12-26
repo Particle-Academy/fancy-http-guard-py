@@ -70,6 +70,36 @@ async def imports(request: Request):
 - `request.state.fancy_guard.workbook_limits` is holy-sheet's `limits` option
   for the route; `read_workbook(data, limits, field=...)` reads under them.
 
+### Reading an error your app received
+
+```python
+import urllib.error
+import urllib.request
+
+from fancy_http_guard import normalise, normalise_response
+
+try:
+    urllib.request.urlopen(url)
+except urllib.error.HTTPError as e:
+    error = normalise_response(e)  # reads at most max_body_bytes + 1 bytes
+
+error = normalise(r.status_code, r.headers, r.content)  # httpx or requests, already read
+```
+
+- The result is `None` for a status from 100 to 399, else a `NormalisedError`:
+  `status`, `code`, `sentence`, `fields`, `retry_after`, `request_id`, and
+  `to_dict()` for the camelCase shape the TypeScript and PHP twins return.
+- It reads this kit's envelope, FastAPI's `detail`, Laravel's `message` and
+  `errors`, and falls back to a sentence for the status. A 5xx never shows the
+  upstream's text.
+- Use status `0` when there was no response at all.
+- Limits are keyword arguments: `max_body_bytes=65536`, `max_depth=64`,
+  `max_message_length=300`, `request_id_header="x-request-id"`. A limit that is
+  not a positive integer raises `ValueError`.
+- Pass `now=datetime.now(UTC)` to read a `Retry-After` given as a date. Without
+  it the date is ignored.
+- `sentence` and `fields` are plain text, not HTML. Escape them when you render.
+
 ## Traps
 
 - **It is middleware on purpose.** A FastAPI dependency that checks the body

@@ -19,6 +19,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from .client import CLIENT_DEFAULTS, NormalisedError, normalise, normalise_response
 from .envelope import Rendered, render
 from .errors import HttpError, ValidationFailed
 from .middleware import GuardMiddleware, GuardState, guard
@@ -28,17 +29,21 @@ from .workbook import read_workbook
 __version__ = "0.3.0"
 
 __all__ = [
+    "CLIENT_DEFAULTS",
     "DEFAULTS",
     "MESSAGE_LENGTH_BOUND",
     "PROFILES",
     "GuardMiddleware",
     "GuardState",
     "HttpError",
+    "NormalisedError",
     "Rendered",
     "ValidationFailed",
     "__version__",
     "guard",
     "install",
+    "normalise",
+    "normalise_response",
     "read_workbook",
     "render",
     "settings",

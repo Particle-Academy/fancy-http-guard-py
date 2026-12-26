@@ -10,9 +10,20 @@ promising otherwise until 1.0.
 
 ## [Unreleased]
 
+### Added
+
+- `normalise(status, headers, body)` and `normalise_response(response)`: any
+  error response your app received, as one safe sentence plus its code, field
+  messages, retry time and request id. The same contract as
+  `@particle-academy/fancy-http-errors` and Laravel's `fancyError()`. Standard
+  library only. Every limit is a keyword argument (`max_body_bytes`,
+  `max_depth`, `max_message_length`, `request_id_header`). Nothing to do unless
+  you want to use it.
+
 ### Changed
 
 - Tests: the fancy-conformance pin moved from 0.65.0 to 0.69.0 (dev-only). No runtime change; nothing to do.
+- Tests: all 91 rows of `http/error-envelope` now run; 62 were skipped before.
 
 ## [0.3.0] - 2026-12-24
 

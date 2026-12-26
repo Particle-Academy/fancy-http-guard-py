@@ -1,5 +1,5 @@
-"""Run this package against fancy-conformance http/request-guards and the
-sentence helpers in http/error-envelope.
+"""Run this package against every row of fancy-conformance http/request-guards
+and http/error-envelope.
 
 Four rules from fancy-conformance runners/README.md, all honoured:
 
@@ -22,6 +22,7 @@ import fancy_conformance as loader
 import pytest
 
 import runner
+from fancy_http_guard import normalise
 from fancy_http_guard.sentences import format_bytes, format_duration, sanitise
 
 # The tag CI checks out (.github/workflows/ci.yml). Move the two together, after
@@ -48,7 +49,7 @@ def test_ci_ref_is_the_pin() -> None:
     assert refs and set(refs) == {f"v{PINNED_SUITE_VERSION}"}
 
 
-def _helpers(case: dict) -> object:
+def _envelope(case: dict) -> object:
     inp = case["input"]
     match case["fn"]:
         case "formatBytes":
@@ -57,16 +58,18 @@ def _helpers(case: dict) -> object:
             return format_duration(inp["s"])
         case "sanitise":
             return sanitise(inp["text"]) if "max" not in inp else sanitise(inp["text"], inp["max"])
+        case "normalise":
+            got = normalise(inp["status"], inp["headers"], inp["body"], now=inp.get("now"))
+            return None if got is None else got.to_dict()
     raise AssertionError(f"no runner for {case['fn']}")
 
 
-def test_error_envelope_helpers(capsys: pytest.CaptureFixture[str]) -> None:
-    summary = loader.run_table("http/error-envelope", _helpers, language="python")
+def test_error_envelope(capsys: pytest.CaptureFixture[str]) -> None:
+    summary = loader.run_table("http/error-envelope", _envelope, language="python")
     _show(summary, capsys)
     assert summary["failed"] == 0, [r for r in summary["results"] if r["status"] == "fail"]
-    assert summary["passed"] == 29
-    # Every normalise row, and nothing else, is skipped -- with its reason.
-    assert summary["skipped"] == 62
+    assert summary["skipped"] == 0
+    assert summary["passed"] == 91  # 62 of them are normalise rows
 
 
 def _guards(case: dict, *, starlette_branch: bool) -> object:
