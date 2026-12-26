@@ -26,7 +26,7 @@ from .middleware import GuardMiddleware, GuardState, guard
 from .settings import DEFAULTS, MESSAGE_LENGTH_BOUND, PROFILES, settings, workbook_limits
 from .workbook import read_workbook
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 __all__ = [
     "CLIENT_DEFAULTS",
