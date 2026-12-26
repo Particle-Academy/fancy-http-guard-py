@@ -22,7 +22,7 @@ promising otherwise until 1.0.
 
 ### Changed
 
-- Tests: the fancy-conformance pin moved from 0.65.0 to 0.69.0 (dev-only). No runtime change; nothing to do.
+- Tests: the fancy-conformance pin moved from 0.65.0 to 0.70.0 (dev-only). No runtime change; nothing to do.
 - Tests: all 91 rows of `http/error-envelope` now run; 62 were skipped before.
 
 ## [0.3.0] - 2026-12-24
